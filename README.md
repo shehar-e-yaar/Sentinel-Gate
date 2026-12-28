@@ -1,0 +1,66 @@
+# Sentinel Gate
+
+[**Open Sentinel Gate**](https://shehar-e-yaar.github.io/Sentinel-Gate/) · [Local admin login](http://127.0.0.1:48731/) · [Wiring and operation](FinalGate/SETUP.txt)
+
+A tabletop gate with three ways to request entry. An enrolled face or a single-use visitor QR code is checked on the Windows laptop. The Arduino Uno checks keypad PINs independently and controls the servo and LED.
+
+## Everyday use
+
+1. Plug the Uno into the prepared laptop. Keep Arduino Serial Monitor closed.
+2. Open [Sentinel Gate](https://shehar-e-yaar.github.io/Sentinel-Gate/) on that laptop and select **Admin sign in**.
+3. Sign in as `admin` using your local operator password. The dashboard starts recognition and finds the USB port automatically. You can also connect the Arduino after signing in.
+4. Use **Face** or **Scan QR**. Switch to **Visitor passes** to issue or revoke a pass. Save its QR image when prompted. **History** shows decisions and timestamps.
+5. Choose **Sign out** or press **Q** to release the camera and serial port. The powered keypad continues to work.
+
+GitHub Pages hosts only the public start page. Sign-in, the camera, Windows voice announcements, face matching, USB control and SQLite records run on the laptop. A visitor opening the site on a different device cannot access your camera or operate your gate. The local login works offline after installation.
+
+## Installation
+
+### 1. Prepare the Arduino
+
+Install the Arduino Servo library. In the same directory as `FinalGate.ino`, create an untracked file named `gate_pin.h` with the following declaration. Replace the placeholder with your own four to eight digits before compiling.
+
+```cpp
+const char password[] = "REPLACE_WITH_DIGITS";
+```
+
+Open `FinalGate/FinalGate.ino` in Arduino IDE, choose Arduino Uno and the correct port, and upload once. Follow the [wiring and calibration notes](FinalGate/SETUP.txt) before connecting the linkage.
+
+| Component | Connection |
+| --- | --- |
+| Keypad rows R1–R4 | D3–D6 in order |
+| Keypad columns C1–C4 | D7–D10 in order |
+| Green LED | D11 through a 220–330 Ω resistor to the anode, cathode to GND |
+| Positional servo | Signal on D12, suitable separate supply, shared ground |
+| Webcam and speakers | Built into the laptop |
+
+### 2. Prepare Windows
+
+Use Python 3.13 and PowerShell from the repository directory. Keep the installation in a stable folder so the Windows shortcut can find it.
+
+```powershell
+Set-Location FinalGate
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe download_models.py
+.\.venv\Scripts\python.exe face_door.py enroll
+```
+
+Enter the person's name and press Space to capture each of three views. Repeat enrollment for each person who agrees to be enrolled. The model downloader checks the published file hashes for [YuNet](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet) and [SFace](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface). Their respective licenses are in those directories.
+
+### 3. Enable website sign-in
+
+```powershell
+.\.venv\Scripts\python.exe windows_startup.py install
+.\.venv\Scripts\python.exe face_door.py run
+```
+
+The second command opens the first local login. Set your admin password now. If you already issued passes in an earlier installation, use the existing operator password. This is separate from the Arduino PIN. Keep the terminal open for this first session. At your next Windows sign-in, the **Sentinel Gate Launcher** shortcut starts the local login in the background.
+
+The launcher binds to `127.0.0.1:48731`. Camera and board access start only after a successful login. To disable automatic startup, run `.\.venv\Scripts\python.exe windows_startup.py remove` and sign out of Windows. To run manually, use `.\.venv\Scripts\python.exe face_door.py run`. If multiple boards are attached, disconnect other boards or supply `--port COM9` to a fresh manual launcher, substituting the actual port.
+
+## Scope and privacy
+
+This is a classroom model. A camera may accept a photograph. The board follows a timed closing sequence and has no obstruction or position sensor. A grant records controller acceptance, not a confirmed crossing. A QR pass is consumed just before the command is sent, even if its acknowledgement is lost. The dashboard only records keypad decisions while connected.
+
+Keep local PINs, QR images, credentials, face samples and activity databases private. These files are excluded from the public repository. The deployed site is served from `docs/` only.

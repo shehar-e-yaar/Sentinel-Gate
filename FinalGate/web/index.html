@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sentinel · Gate console</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="gate.css">
+  <script defer src="gate.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40" fill="none"><path d="M5 33V9l15-6 15 6v24M12 33V14l8-3 8 3v19" stroke="#5de2c1" stroke-width="3.3" stroke-linejoin="round"/><path d="M20 20v14" stroke="white" stroke-width="3.3"/></svg>Sentinel</div>
+  <nav aria-label="Views">
+    <button data-page="live" class="selected"><i data-icon="camera"></i>Live gate</button>
+    <button data-page="history"><i data-icon="history"></i>History</button>
+    <button data-page="passes"><i data-icon="qr"></i>Visitor passes</button>
+  </nav>
+  <div class="actions"><button id="voice"><i data-icon="sound"></i><span>Voice on</span></button>
+  <button id="stop" title="Sign out and release the camera and Arduino (Q)"><i data-icon="power"></i>Sign out</button></div>
+</div></header>
+<main class="wrap">
+  <div class="heading"><div><div class="eyebrow">MAIN ENTRANCE &nbsp; / &nbsp; GATE 01</div><h1 id="title">Gate overview</h1></div>
+  <div class="clock"><strong id="time"></strong><div id="day"></div></div></div>
+  <div id="error" role="alert" hidden></div>
+  <section id="live">
+    <div class="columns">
+      <article class="feed">
+        <div class="feedbar"><h2>Live camera</h2><div class="switch">
+          <button class="selected" data-mode="face"><i data-icon="face"></i>Face</button>
+          <button data-mode="qr"><i data-icon="qr"></i>Scan QR</button>
+        </div></div>
+        <div class="screen" id="screen">
+          <div id="placeholder"><i data-icon="camera"></i><span id="camera">Starting camera</span></div>
+          <img id="picture" alt="Live laptop camera" hidden>
+          <div class="livebadge" hidden id="livebadge"><b></b> LIVE</div>
+          <div class="target" hidden id="target"></div>
+          <div class="caption" id="hint" role="status">Connecting to the gate</div>
+        </div>
+      </article>
+      <aside>
+        <article class="control">
+          <div class="row"><h2>Gate status</h2><span id="port" class="tag">Offline</span></div>
+          <div class="phase"><div class="mark" id="mark"><i data-icon="gate"></i></div>
+          <div><strong id="phase">Offline</strong><div id="link">Looking for Arduino</div></div></div>
+          <div class="detail"><span>Keypad</span><b id="keypad">—</b></div>
+          <div class="detail"><span>Face profiles</span><b id="profiles">—</b></div>
+        </article>
+        <article class="totals">
+          <h2>Today’s activity</h2>
+          <div class="counts"><div><strong id="granted">0</strong><span><b class="dot yes"></b>Granted</span></div>
+          <div><strong id="denied">0</strong><span><b class="dot no"></b>Denied</span></div></div>
+          <button class="primary full" id="create"><i data-icon="plus"></i>New visitor pass</button>
+        </article>
+      </aside>
+    </div>
+    <article class="tablebox"><div class="row"><h2>Recent activity</h2><button class="text" id="all">View history →</button></div>
+      <div id="recent"></div>
+    </article>
+  </section>
+  <section id="history" hidden>
+    <article class="tablebox"><div class="row"><h2>Access decisions</h2><button class="text" id="refresh">Refresh</button></div>
+      <div id="events"></div><div class="pad" id="morewrap"><button class="secondary" id="more">Load earlier activity</button></div>
+    </article>
+    <p class="note">History records the controller’s response. The gate has no sensor to confirm physical entry. Keypad events appear here while the laptop is connected.</p>
+  </section>
+  <section id="passes" hidden>
+    <div class="passgrid">
+      <article class="formcard">
+        <h2>New visitor pass</h2>
+        <p>Each QR code admits one visitor once during the scheduled visit. Times are local to this laptop.</p>
+        <form id="issue">
+          <label>Visitor name<input name="visitor" required maxlength="48" autocomplete="off" placeholder="Full name"></label>
+          <label>Host <small>Optional</small><input name="host" maxlength="48" placeholder="Person to visit"></label>
+          <label>Purpose <small>Optional</small><input name="purpose" maxlength="96" placeholder="Project exhibition"></label>
+          <label>Valid from<input type="datetime-local" id="start" name="start" required></label>
+          <label>Valid until<input type="datetime-local" id="end" name="end" required></label>
+          <label><span id="passwordLabel">Operator password</span><input name="password" type="password" autocomplete="off" minlength="8" maxlength="128" required></label>
+          <div id="setup" hidden>
+            <p>Choose a password of at least 8 characters. Keep it for issuing and revoking passes on this laptop.</p>
+            <label>Confirm new password<input type="password" name="confirm" autocomplete="off" maxlength="128"></label>
+          </div>
+          <p role="alert" id="formerror" hidden></p>
+          <button class="primary full"><i data-icon="qr"></i>Create QR pass</button>
+        </form>
+      </article>
+      <article class="tablebox"><div class="row"><h2>Visitor register</h2><button class="text" id="reload">Refresh</button></div>
+        <div id="register"></div></article>
+    </div>
+  </section>
+  <footer>Sentinel &nbsp; / &nbsp; Local access console <span id="foot">Camera frames stay on this laptop</span></footer>
+</main>
+<dialog id="passDialog"><div class="eyebrow">GATE 01 &nbsp; / &nbsp; SINGLE USE</div><h2 id="guest"></h2>
+  <img id="qrImage" alt="Visitor QR pass"><p id="valid"></p><p>Save the image now. The QR code cannot be retrieved after you close this window.</p>
+  <a class="primary full" id="save">Save QR image</a><button id="done" class="secondary full">Done</button>
+</dialog>
+<dialog id="revokeDialog"><h2>Revoke visitor pass?</h2><p id="revname"></p><form id="revoke">
+  <label>Admin password<input type="password" name="password" required autocomplete="off" maxlength="128"></label>
+  <p id="reverror" role="alert" hidden></p>
+  <button class="primary full">Revoke pass</button><button class="secondary full" type="button" id="cancel">Cancel</button></form>
+</dialog>
+<dialog id="stopped"><h2>Console stopped</h2><p>Camera and serial connection released. You can close this tab. The powered Uno still accepts keypad entries.</p></dialog>
+</body>
+</html>

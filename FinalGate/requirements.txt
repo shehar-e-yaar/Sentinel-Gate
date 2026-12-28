@@ -1,0 +1,5 @@
+opencv-python>=4.8
+numpy
+pyserial==3.5
+Flask>=3.1,<4
+pywin32>=306; sys_platform == "win32"

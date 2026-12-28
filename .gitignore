@@ -1,0 +1,26 @@
+# Private gate and visitor information
+gate_pin.h
+authorized*
+original_name.txt
+*.sqlite*
+*.db*
+*.npy
+*.npz
+*.png
+*.jpg
+*.jpeg
+*.zip
+*.log
+.env*
+*.key
+*.pem
+*.lnk
+# Installed dependencies and models
+models/
+*.onnx
+.venv/
+__pycache__/
+*.py[cod]
+.vscode/
+Thumbs.db
+.DS_Store

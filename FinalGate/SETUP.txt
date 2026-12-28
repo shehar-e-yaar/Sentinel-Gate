@@ -1,0 +1,154 @@
+SENTINEL | FACE, KEYPAD AND VISITOR QR GATE
+
+Access rule
+An enrolled face, the correct keypad PIN or a valid visitor pass opens the gate.
+After access is granted, the gate waits 1 second, opens over 0.7 seconds,
+stays open for 6 seconds, then closes over 0.7 seconds. The green LED lights
+while the gate opens, stays open, and closes. The keypad also works when Python
+is closed, provided the Uno and servo supply are powered.
+Enter your PIN then #. Press * to clear.
+Three wrong submissions lock keypad entry for 30 seconds.
+Face entry remains available during a keypad lock.
+
+Hardware
+Arduino Uno R3, one positional servo for a lightweight model gate,
+laptop webcam, USB data cable, passive matrix 3x4 or 4x4 keypad,
+830-point breadboard and male-to-male/female-to-male Dupont jumpers.
+Use a regulated servo supply at the voltage required by your servos.
+For an SG90, use a regulated 5 V supply rated for the servo's stall current
+(1 A or more is a practical choice for many SG90s; check your model).
+A screw-terminal adapter matching the supply plug allows no-solder wiring.
+Use a short screw-terminal distribution block for servo power if available.
+
+Servo wiring (unplug power first)
+Servo orange/yellow signal -> Uno D12.
+Servo red wire -> external servo supply +5 V.
+Servo brown/black wire -> external supply negative.
+Uno GND -> that SAME external supply negative.
+Power Uno using its USB cable to the laptop.
+Keep servo positive power on the servo circuit. Grounds must be shared.
+Use short power leads. Avoid powering the servo from the Uno 5V pin; servo
+startup/stall current can reset or damage the board.
+Power off if the servos buzz without movement or get hot.
+
+Green LED wiring (unplug power first)
+LED long leg (anode) -> 220-330 ohm resistor -> Uno D11.
+LED short leg (cathode, flat side) -> Uno GND.
+Do not connect the LED directly to 5 V if you want the sketch to switch it.
+Connect it as shown so the Uno can turn it on during the open period only.
+
+Keypad wiring
+This sketch supports a passive matrix keypad with row/column connections.
+R1 -> D3
+R2 -> D4
+R3 -> D5
+R4 -> D6
+C1 -> D7
+C2 -> D8
+C3 -> D9
+C4 -> D10 (4x4 only)
+The passive keypad gets no separate VCC or GND connection.
+Set columns = 3 in FinalGate.ino for a 7-wire 3x4 keypad.
+Leave columns = 4 for an 8-wire 4x4 keypad (default).
+Use the keypad's actual R/C labels or datasheet. Connector order varies.
+If unlabelled, with keypad unplugged use a multimeter continuity test:
+record which pair closes for each key. The common connection for keys
+1,2,3 is R1, for 4,5,6 is R2, for 7,8,9 is R3, for *,0,# is R4.
+The common connection for 1,4,7,* is C1, for 2,5,8,0 is C2,
+for 3,6,9,# is C3. On 4x4, A,B,C,D share C4.
+Press one key at a time.
+
+Upload and calibrate
+1. Open FinalGate.ino in Arduino IDE.
+2. Configure gate_pin.h as shown in the repository README.
+3. Choose columns for your keypad.
+4. Select Arduino Uno and its actual COM port, then upload.
+   Only the standard Servo library is needed.
+5. Keep the servo arm detached from the gate. Power up and observe motion.
+6. Enter your PIN followed by #. The servo moves then returns.
+7. Adjust closedAngle and openAngle to suit the gate hinges. Current defaults
+   are 160 and 90 degrees. Attach linkage with power off after locating safe
+   positions. Ensure the servo never pushes against a physical stop.
+   Adjust travelTime in milliseconds to change movement speed. Smaller values
+   move faster. Adjust openTime to change how long the gate stays open.
+8. Close Arduino Serial Monitor before running Python.
+
+Admin login on Windows
+Open https://shehar-e-yaar.github.io/Sentinel-Gate/ on the gate laptop and
+select Admin sign in. The direct local address is http://127.0.0.1:48731/
+Use admin with the password you set for visitor passes. A fresh installation
+prompts you to choose it. The Uno keypad has a separate PIN.
+Plug in the Uno. Close Arduino Serial Monitor. Signing in starts recognition.
+One connected Uno or CH340 is detected automatically, including after login.
+Use Sign out or press Q to release the camera and COM port. A powered Uno
+still accepts keypad entries. The local launcher waits for the next login.
+
+On another Windows PC, follow the repository README for the model files,
+Python dependencies, Arduino firmware, enrollment and one-time startup setup.
+python windows_startup.py install   Add this user's Windows Startup shortcut
+python windows_startup.py remove    Remove the shortcut for future sign-ins
+python face_door.py run             Open login or start a foreground launcher
+Stop a foreground launcher with Ctrl+C. If no launcher is active, the optional
+--port COM9 flag overrides automatic port selection. Replace COM9 as needed.
+If the board does not send its startup message, press RESET with the gate clear.
+
+Live gate
+Face mode requires one enrolled person for five consecutive camera frames.
+Step away for a second to reset. Scan QR switches off face unlocking until
+you switch back to Face. Other pages and hidden tabs pause camera scanning.
+The offline camera preview cannot open the gate. The display uses the
+Arduino's messages and movement timers, with no physical position sensor.
+Click Voice on/off to change spoken announcements. Windows speech works
+locally. Named users and QR visitors receive a personal welcome. A shared
+keypad PIN gets a generic greeting. To name the old authorized.npy profile,
+enter the person's name in original_name.txt, save, then restart.
+To add another person, sign out of the dashboard and run python face_door.py enroll
+Enter a distinct name. Press Space three times for three different views.
+Sign in again to load the new profile.
+
+Visitor passes
+1. Open Visitor passes. Enter a name, optional host and purpose, and the
+   local start and end times. The default visit lasts about 30 minutes.
+2. Enter the same admin password you used to sign in.
+3. Select Create QR pass and Save QR image before closing the dialog.
+   Only a hash of the random pass code is kept. Give the saved PNG to the
+   visitor privately. Anyone with a copy can use it during its time window.
+4. On Live gate choose Scan QR. Hold the printed code or phone image in
+   front of the laptop camera. Wait for the gate to be ready. Switch back
+   to Face when finished. Revoke an unused pass in the visitor register.
+5. One use is reserved just before sending OPEN. If the Uno drops the
+   connection at that moment, check History and issue a replacement if needed.
+
+History
+History records face decisions, keypad submissions and QR scans while the
+app runs. A grant means the Uno accepted the opening command. It does not
+confirm that someone passed through. A missed reply is marked Unconfirmed.
+The Uno does not replay keypad events from when the laptop was disconnected.
+No camera photos, raw pass tokens or keypad digits are saved in history.
+Keep the databases, profiles and saved QR images private when sharing code.
+
+Final demonstration
+Correct PIN -> after 1 second, the gate opens smoothly, stays open for 6 seconds,
+then closes smoothly and the LED goes off.
+Wrong PIN -> gate stays closed.
+Three wrong PINs -> keypad waits 30 seconds.
+Authorized face -> same delayed opening, LED, and automatic closing behavior.
+Unknown face or multiple faces -> no face-triggered opening.
+Step out of frame for a second before repeating the face demonstration.
+
+Files
+FinalGate.ino     Uno firmware for one servo on D12 and matrix keypad.
+face_door.py      Laptop webcam recognition and named enrollment.
+dashboard.py      Local browser dashboard server.
+gate_service.py   Camera, Arduino connection and Windows speech.
+access_store.py   Activity records and visitor passes.
+web/              Local dashboard pages, styles and JavaScript.
+gate_activity.sqlite3  Operator password verifier, history and passes.
+original_name.txt Optional display and spoken name for the original profile.
+models/          Required pretrained ONNX files.
+authorized.npy   Previous original face, when present.
+authorized.sqlite3  Previously enrolled named people, when present.
+requirements.txt Python dependencies.
+
+This is a classroom prototype. Webcam recognition can accept a photograph.
+There is no obstacle sensor in this version; closing follows the timer.
