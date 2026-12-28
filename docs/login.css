@@ -33,6 +33,12 @@ input:focus-visible{border-color:var(--green)}
 .guide{margin-top:26px;border-top:1px solid #dbe4e5;padding-top:17px;font-size:14px;color:#506671}
 .guide a{color:var(--green);font-weight:600}
 .guide p{font-size:14px;margin-bottom:12px}
+.local{color:#075b49;background:transparent;border:1px solid #94b9b0;margin-top:10px}
+.local:hover{background:#edf7f3}
+.primary{justify-content:center}
+.primary span:last-child{font-size:16px;line-height:1.4}
+.guide{margin-top:20px}
+.panel{padding-top:28px;padding-bottom:28px}
 @media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:clamp(180px,32vh,340px) auto}.art{padding:20px 6%;background-position:center 59%}.plate{display:none}.logo{font-size:21px;text-shadow:0 1px 8px #102a36}.logo svg{width:29px}.panel{padding:34px 7% 54px;align-items:start}.card{max-width:485px}form{margin-top:18px}h1{font-size:36px}.features{font-size:13px;gap:10px}}
 @media(min-aspect-ratio:2/1){.art{background-size:100% auto;background-position:center 60%}}
 @media(min-width:801px) and (max-aspect-ratio:6/5){.art{background-size:auto 100%}}

@@ -1,0 +1,22 @@
+body{font-size:16px}.entry{min-height:100svh;display:grid;grid-template-columns:52fr 48fr;background:#fbfcfc}
+.art{background:#0d3441 url(/entrance.svg) center 56%/cover;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:clamp(26px,4.4vw,70px)}
+.art span{color:white;background:#0b2434d9;padding:10px 16px;border-radius:8px;font-size:14px}
+.entrypanel{display:grid;place-items:center;padding:46px 10%}.entrypanel>div{max-width:416px}
+.entry h1{font-weight:650;font-size:clamp(36px,3.6vw,52px);margin:12px 0;letter-spacing:-1.8px}
+.entry p,.modal p{line-height:1.6;margin:16px 0 22px;color:#506671}
+.entry a.primary{min-height:52px;margin-top:26px}.entry p.muted{border-top:1px solid var(--line);padding-top:22px;font-size:15px}.source{font-weight:600;color:var(--accent)}
+button svg,.actions svg,.primary svg,.upload svg{width:18px;height:18px;flex-shrink:0}
+button,a.primary{font-size:15px}.eyebrow{font-size:12px}
+nav{gap:6px}.actions a{display:flex;align-items:center;gap:6px;color:white;padding:9px 12px;font-size:14px;text-decoration:none;border-radius:8px}
+.tools,.readerbar,.readerbar form,.upload{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tools select{font:inherit;font-size:14px;color:var(--ink);background:white;border:1px solid var(--line);border-radius:8px;padding:10px 28px 10px 12px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.screen{background:#0e2939;min-height:330px}
+.screen:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#071d2edd,#0b26388c),url(/entrance.svg) center 59%/cover;z-index:-1}
+.screen video{position:absolute;inset:0;background:#0b1a29;width:100%;height:100%;object-fit:contain}
+.mirror{transform:scaleX(-1)}.standby{color:white;display:flex;gap:13px;flex-direction:column;align-items:center;justify-content:center;position:absolute;inset:0 0 36px}
+.standby strong{font-size:21px}.standby .primary{background:#74f1cd;color:#0e2d39;padding:12px 23px}.standby .primary:hover{background:#a9ffe6}.livebadge{font-size:14px;z-index:2;letter-spacing:0}.readerbar{padding:14px 20px}.readerbar small{color:var(--muted);font-size:14px;flex:1;min-width:180px}.upload{position:relative;padding:9px 14px;font-size:14px;margin:0;cursor:pointer;overflow:hidden}.upload input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}.readerbar input{margin:0;flex:1;min-width:130px}.readerbar form{width:100%}
+.back{position:fixed;inset:0;background:#0b1a2ea8;display:grid;place-items:center;padding:18px;z-index:5}
+.modal{position:relative;padding:30px;background:white;width:min(420px,100%);border-radius:16px;overflow:auto;max-height:92svh;overflow-wrap:anywhere}.modal h2{font-size:22px;margin-right:30px}.modal .close{position:absolute;right:10px;top:14px}.modal input{margin:0 0 16px}.modal p{font-size:15px}.qri{display:block;width:min(275px,100%);margin:auto}.modal .primary{margin-top:8px}.heading{gap:16px;flex-wrap:wrap}.tag{font-size:13px}th,label{font-size:14px}.brand img{display:block}
+@media(max-width:900px){nav button{padding:0 4px;font-size:14px}.actions{gap:4px}.actions button,.actions a{padding:8px;font-size:13px}.brand{font-size:18px}.brand img{width:30px;height:30px}}
+@media(max-width:780px){.entry{grid-template-columns:1fr;grid-template-rows:30svh auto}.art{background-position:center 60%}.art span{display:none}.entrypanel{padding:30px 7%;align-items:start}.screen{min-height:300px}.readerbar{padding:14px}.bar{flex-wrap:wrap}.tools button{font-size:14px}nav button svg{display:none}nav button{padding:0 6px}.tools{gap:6px}.caption{font-size:13px}.actions svg{display:none}}
+@media(max-width:410px){.brand{gap:4px}.actions button,.actions a{padding:7px}.tools select{max-width:150px}.readerbar button{font-size:14px}.tools button{padding:10px}.control,.totals,.formcard{padding:14px}.switch button svg{display:none}}

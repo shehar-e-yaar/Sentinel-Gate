@@ -75,7 +75,7 @@ Upload and calibrate
 
 Admin login on Windows
 Open https://shehar-e-yaar.github.io/Sentinel-Gate/ on the gate laptop and
-select Admin sign in. The direct local address is http://127.0.0.1:48731/
+select Arduino admin sign in. The direct local address is http://127.0.0.1:48731/
 Use admin with the password you set for visitor passes. A fresh installation
 prompts you to choose it. The Uno keypad has a separate PIN.
 Plug in the Uno. Close Arduino Serial Monitor. Signing in starts recognition.

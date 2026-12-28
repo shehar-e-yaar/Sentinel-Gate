@@ -4,15 +4,23 @@
 
 A tabletop gate with three ways to request entry. An enrolled face or a single-use visitor QR code is checked on the Windows laptop. The Arduino Uno checks keypad PINs independently and controls the servo and LED.
 
-## Everyday use
+## Online team workspace
+
+1. Open the [online dashboard](https://sentinel-gate-team.peppyjasmine256.chatgpt.site/) and sign in with your ChatGPT account.
+2. Choose **Invite group** → **Copy invite link**. Send the private link to your teammates. Each member uses their own account. The regular dashboard link opens a separate workspace for a new user.
+3. Try a face check with your own webcam, listen to the voice greeting, create and scan a visitor pass, or review shared activity. Face profiles stay in the browser until you reload or sign out.
+
+The online gate is a simulation. It has its own history and QR passes. It cannot move the physical gate or view the gate laptop's camera. See the [online source and setup guide](online/README.md).
+
+## Using the physical gate
 
 1. Plug the Uno into the prepared laptop. Keep Arduino Serial Monitor closed.
-2. Open [Sentinel Gate](https://shehar-e-yaar.github.io/Sentinel-Gate/) on that laptop and select **Admin sign in**.
+2. Open [Sentinel Gate](https://shehar-e-yaar.github.io/Sentinel-Gate/) on that laptop and select **Arduino admin sign in**.
 3. Sign in as `admin` using your local operator password. The dashboard starts recognition and finds the USB port automatically. You can also connect the Arduino after signing in.
 4. Use **Face** or **Scan QR**. Switch to **Visitor passes** to issue or revoke a pass. Save its QR image when prompted. **History** shows decisions and timestamps.
 5. Choose **Sign out** or press **Q** to release the camera and serial port. The powered keypad continues to work.
 
-GitHub Pages hosts only the public start page. Sign-in, the camera, Windows voice announcements, face matching, USB control and SQLite records run on the laptop. A visitor opening the site on a different device cannot access your camera or operate your gate. The local login works offline after installation.
+For the physical gate, sign-in, the camera, Windows voice announcements, face matching, USB control and SQLite records run on the laptop. The local login works offline after installation.
 
 ## Installation
 
@@ -63,4 +71,4 @@ The launcher binds to `127.0.0.1:48731`. Camera and board access start only afte
 
 This is a classroom model. A camera may accept a photograph. The board follows a timed closing sequence and has no obstruction or position sensor. A grant records controller acceptance, not a confirmed crossing. A QR pass is consumed just before the command is sent, even if its acknowledgement is lost. The dashboard only records keypad decisions while connected.
 
-Keep local PINs, QR images, credentials, face samples and activity databases private. These files are excluded from the public repository. The deployed site is served from `docs/` only.
+Keep local PINs, QR images, credentials, face samples and activity databases private. These files are excluded from the public repository. GitHub Pages serves the launcher from `docs/`. The hosted frontend and API use the code in `online/`.
