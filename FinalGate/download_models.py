@@ -1,4 +1,5 @@
-"""Fetch the two pinned OpenCV Zoo files and check their published LFS digests."""
+"""Fetch the OpenCV models and optional MediaPipe model, verifying pinned digests."""
+import argparse
 from hashlib import sha256
 from pathlib import Path
 from urllib.request import urlopen
@@ -12,6 +13,11 @@ FILES = {
 }
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--blink", action="store_true", help="Also install the optional MediaPipe face landmarker")
+    if parser.parse_args().blink:
+        FILES["https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"] = (
+            "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff")
     folder = Path(__file__).resolve().parent / "models"
     folder.mkdir(exist_ok=True)
     for source, expected in FILES.items():
@@ -20,7 +26,7 @@ if __name__ == "__main__":
             print("Already installed", target.name)
             continue
         print("Downloading", target.name)
-        with urlopen(BASE + source, timeout=90) as response:
+        with urlopen(source if source.startswith("https://") else BASE + source, timeout=90) as response:
             data = response.read()
         if sha256(data).hexdigest() != expected:
             raise SystemExit("Unexpected download. Check the OpenCV Zoo source and retry.")

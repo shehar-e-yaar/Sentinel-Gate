@@ -11,7 +11,13 @@ async function ready() {
   try {
     const response = await fetch("/status");
     if (!response.ok) throw Error();
-    setup = !(await response.json()).configured;
+    const status=await response.json();
+    if(status.version!==3){
+      if(location.port==="48731")location.replace("http://127.0.0.1:48733/");
+      else showError("Please start the updated Sentinel launcher.");
+      return;
+    }
+    setup = !status.configured;
     if (setup) {
       $("title").textContent="Set up admin";
       $("hint").textContent="Choose a password of at least 8 characters. You’ll also use it to issue and revoke visitor passes.";

@@ -1,7 +1,8 @@
 SENTINEL | FACE, KEYPAD AND VISITOR QR GATE
 
 Access rule
-An enrolled face, the correct keypad PIN or a valid visitor pass opens the gate.
+The gate accepts an enrolled face with a successful live check, the keypad PIN,
+a valid visitor QR pass, or an administrator's approval for a waiting visitor.
 After access is granted, the gate waits 1 second, opens over 0.7 seconds,
 stays open for 6 seconds, then closes over 0.7 seconds. The green LED lights
 while the gate opens, stays open, and closes. The keypad also works when Python
@@ -92,8 +93,30 @@ Stop a foreground launcher with Ctrl+C. If no launcher is active, the optional
 --port COM9 flag overrides automatic port selection. Replace COM9 as needed.
 If the board does not send its startup message, press RESET with the gate clear.
 
+Phone approvals
+On a trusted private Wi-Fi or hotspot, connect both devices. In Live gate,
+choose Pair phone, select the laptop's Wi-Fi interface and create a code.
+Scan it privately within 120 seconds. The code authorizes ONE phone. A local
+temporary HTTPS certificate is created for this session. Compare its SHA-256
+fingerprint with the one under Verify the local certificate on the laptop.
+If you cannot verify the certificate, use the laptop approval buttons.
+No phone admin password or internet is required. Tap Done on the laptop.
+Leave the phone page open and the laptop in Live gate > Face. If the network
+blocks device-to-device connections or TCP 48732, use laptop approval instead.
+Manage phone > Disconnect phone ends pairing. Signing out also disconnects it.
+Pairing lasts one hour. Visitors should consent to the temporary image before
+the demo. The current snapshot is sent to the paired phone and cleared after
+the request. No visitor images are stored in the history database.
+
+An unknown face must remain in view for 1.2 seconds. Approve or deny from
+either screen within 30 seconds. Approval needs a fresh frame of the same
+person. Leaving, changing faces, switching tabs or timeout cancels the request.
+The phone has no general open button. There is no WhatsApp integration.
+
 Live gate
-Face mode requires one enrolled person for five consecutive camera frames.
+Face mode looks for one enrolled person for five consecutive camera frames.
+Look straight ahead, do the random head movement or two slow blinks, and
+look straight again within nine seconds. The final face must match.
 Step away for a second to reset. Scan QR switches off face unlocking until
 you switch back to Face. Other pages and hidden tabs pause camera scanning.
 The offline camera preview cannot open the gate. The display uses the
@@ -102,6 +125,32 @@ Click Voice on/off to change spoken announcements. Windows speech works
 locally. Named users and QR visitors receive a personal welcome. A shared
 keypad PIN gets a generic greeting. To name the old authorized.npy profile,
 enter the person's name in original_name.txt, save, then restart.
+Saving face profiles from the local dashboard
+Open Faces. For a saved person choose Add angles beside their name. For
+a new person enter a unique name and select Start capture. Get their
+permission first. Face unlocking pauses on this page. The keypad still works.
+Stand alone in even lighting with both eyes visible. Look straight at the
+camera, turn slightly to your left, then right, then lift and lower your chin.
+For the vertical views, face forward with both eyes visible. Tip your head
+back or nod down slightly. If these views are difficult, select Use side tilts
+to change the remaining prompts. Keep looking at the camera and tilt your
+ear toward the indicated shoulder. The views already captured are retained.
+Hold each view until the prompt changes. Stay on this tab during capture.
+The first view for an existing person must match the selected profile.
+Check the name and enter the admin password to save all five views.
+Existing samples are kept. Return to Live gate to try the updated profile.
+Discard capture or leave Faces to cancel unsaved views. Face data is stored
+in the local authorized.sqlite3 database. Keep this file and authorized.npy
+private. Additional samples do not remove the live movement check.
+
+Removing a saved face
+In Faces, find the person under Authorized people and choose Remove. Check
+the name and number of samples, enter the admin password and select Remove
+face. This deletes that person's local enrollment and extra angles immediately.
+Past entry history stays available. To restore access, enroll the person again.
+Discard capture only cancels an unfinished enrollment.
+
+Optional command-line enrollment
 To add another person, sign out of the dashboard and run python face_door.py enroll
 Enter a distinct name. Press Space three times for three different views.
 Sign in again to load the new profile.
@@ -132,15 +181,19 @@ Correct PIN -> after 1 second, the gate opens smoothly, stays open for 6 seconds
 then closes smoothly and the LED goes off.
 Wrong PIN -> gate stays closed.
 Three wrong PINs -> keypad waits 30 seconds.
-Authorized face -> same delayed opening, LED, and automatic closing behavior.
-Unknown face or multiple faces -> no face-triggered opening.
+Authorized face -> complete the live check before opening.
+Unknown face -> wait for a manual decision. Multiple faces -> no face entry.
 Step out of frame for a second before repeating the face demonstration.
 
 Files
 FinalGate.ino     Uno firmware for one servo on D12 and matrix keypad.
 face_door.py      Laptop webcam recognition and named enrollment.
+enrollment.py     Five guided face views for a new or existing person.
 dashboard.py      Local browser dashboard server.
 gate_service.py   Camera, Arduino connection and Windows speech.
+liveness.py       Head motion prompts and optional MediaPipe blink tracking.
+phone_review.py   Paired visitor review over the selected private network.
+test_local_gate.py  Offline tests. Run python -m unittest test_local_gate
 access_store.py   Activity records and visitor passes.
 web/              Local dashboard pages, styles and JavaScript.
 gate_activity.sqlite3  Operator password verifier, history and passes.
@@ -150,5 +203,8 @@ authorized.npy   Previous original face, when present.
 authorized.sqlite3  Previously enrolled named people, when present.
 requirements.txt Python dependencies.
 
-This is a classroom prototype. Webcam recognition can accept a photograph.
+This is a classroom prototype. Motion challenges can reduce still-photo
+matches. Replay, manipulated images and recognition errors remain possible.
 There is no obstacle sensor in this version; closing follows the timer.
+
+For optional blink prompts, follow the MediaPipe installation steps in the repository README.

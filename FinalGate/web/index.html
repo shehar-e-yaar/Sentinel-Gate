@@ -11,6 +11,7 @@
   <div class="brand"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40" fill="none"><path d="M5 33V9l15-6 15 6v24M12 33V14l8-3 8 3v19" stroke="#5de2c1" stroke-width="3.3" stroke-linejoin="round"/><path d="M20 20v14" stroke="white" stroke-width="3.3"/></svg>Sentinel</div>
   <nav aria-label="Views">
     <button data-page="live" class="selected"><i data-icon="camera"></i>Live gate</button>
+    <button data-page="faces"><i data-icon="face"></i>Faces</button>
     <button data-page="history"><i data-icon="history"></i>History</button>
     <button data-page="passes"><i data-icon="qr"></i>Visitor passes</button>
   </nav>
@@ -22,6 +23,11 @@
   <div class="clock"><strong id="time"></strong><div id="day"></div></div></div>
   <div id="error" role="alert" hidden></div>
   <section id="live">
+    <article id="review" hidden>
+      <img id="visitor" alt="Visitor at the gate">
+      <div><div class="eyebrow">VISITOR REQUEST</div><h2>Unrecognized visitor</h2><p id="reviewTime"></p></div>
+      <div class="choices"><button class="secondary decline" id="deny">Deny</button><button class="primary" id="approve">Approve</button></div>
+    </article>
     <div class="columns">
       <article class="feed">
         <div class="feedbar"><h2>Live camera</h2><div class="switch">
@@ -33,6 +39,7 @@
           <img id="picture" alt="Live laptop camera" hidden>
           <div class="livebadge" hidden id="livebadge"><b></b> LIVE</div>
           <div class="target" hidden id="target"></div>
+          <div id="prompt" hidden><span id="promptName"></span><strong id="direction"></strong><progress max="9" id="countdown"></progress></div>
           <div class="caption" id="hint" role="status">Connecting to the gate</div>
         </div>
       </article>
@@ -43,6 +50,8 @@
           <div><strong id="phase">Offline</strong><div id="link">Looking for Arduino</div></div></div>
           <div class="detail"><span>Keypad</span><b id="keypad">—</b></div>
           <div class="detail"><span>Face profiles</span><b id="profiles">—</b></div>
+          <div class="detail"><span>Live check</span><b id="checks">Motion</b></div>
+          <div class="detail"><span id="phoneState">Phone offline</span><button class="text" id="pair">Pair phone</button></div>
         </article>
         <article class="totals">
           <h2>Today’s activity</h2>
@@ -55,6 +64,47 @@
     <article class="tablebox"><div class="row"><h2>Recent activity</h2><button class="text" id="all">View history →</button></div>
       <div id="recent"></div>
     </article>
+  </section>
+  <section id="faces" hidden>
+    <div id="savedFace" role="status" hidden></div>
+    <div class="columns">
+      <article class="feed">
+        <div class="feedbar"><h2 id="captureTitle">Face enrollment</h2><span id="viewCount" class="tag">0 / 5 views</span></div>
+        <div class="screen" id="enrollScreen">
+          <div id="faceCamera">Starting camera</div>
+          <img id="facePreview" alt="Face enrollment camera" hidden>
+          <div id="poseHelp" role="status"><strong id="poseText">Ready to capture</strong><span id="poseHint">Select a saved profile or enter a new name.</span></div>
+        </div>
+        <ol id="poseSteps" aria-label="Capture progress"><li>Front</li><li>Left</li><li>Right</li><li>Up</li><li>Down</li></ol>
+      </article>
+      <div class="faceControls">
+        <article class="formcard">
+          <form id="newFace">
+            <h2>New person</h2>
+            <p>Get permission first. Keep just one face in view and follow the five prompts.</p>
+            <label>Full name<input id="faceName" required maxlength="48" autocomplete="off" placeholder="Enter a name"></label>
+            <button id="startFace" class="primary full" disabled><i data-icon="camera"></i>Start capture</button>
+          </form>
+          <div id="captureActive" hidden>
+            <div class="eyebrow" id="captureType">NEW PROFILE</div>
+            <h2 id="captureName"></h2>
+            <p id="captureNote">Hold each pose until the next prompt. Stay on this tab to keep your progress.</p>
+            <button type="button" class="secondary full" id="useTilts" hidden>Use side tilts</button>
+            <form id="saveFace" hidden>
+              <label>Admin password<input type="password" required minlength="8" maxlength="128" autocomplete="off" id="facePassword"></label>
+              <button class="primary full" id="saveViews">Save face</button>
+            </form>
+            <button class="secondary full" id="cancelCapture">Discard capture</button>
+          </div>
+          <p id="faceError" role="alert" hidden></p>
+        </article>
+        <article class="control" id="faceBook">
+          <div class="row"><h2>Authorized people</h2><span class="tag" id="peopleCount">0</span></div>
+          <div id="peopleList"></div>
+        </article>
+      </div>
+    </div>
+    <p class="note">The laptop saves facial features, not photos. Camera unlocking pauses here. The Arduino keypad stays active.</p>
   </section>
   <section id="history" hidden>
     <article class="tablebox"><div class="row"><h2>Access decisions</h2><button class="text" id="refresh">Refresh</button></div>
@@ -86,11 +136,37 @@
         <div id="register"></div></article>
     </div>
   </section>
-  <footer>Sentinel &nbsp; / &nbsp; Local access console <span id="foot">Camera frames stay on this laptop</span></footer>
+  <footer>Sentinel &nbsp; / &nbsp; Local access console <span id="foot">Visitor snapshots are temporary</span></footer>
 </main>
+<dialog id="pairDialog">
+  <div class="row"><h2>Phone approvals</h2><button id="pairDone" class="text">Done</button></div>
+  <p>Use the same trusted private Wi-Fi or hotspot. Only pair your own phone. Keep this QR code private.</p>
+  <div id="networkChoice"><label>Local network<select id="network"></select></label>
+    <button class="primary full" id="generate">Create pairing QR</button></div>
+  <div id="pairDetails" hidden>
+    <img id="pairImage" alt="One-time phone pairing code">
+    <strong id="pairStatus"></strong>
+    <p id="address"></p>
+    <details id="certificate"><summary>Verify the local certificate</summary><p>The laptop creates a temporary HTTPS certificate. Check its SHA-256 fingerprint on your phone before trusting the connection. If you cannot verify it, use the laptop controls.</p><code id="fingerprint"></code></details>
+    <p>Keep the phone page open and Live gate visible on the laptop. Pairing ends after one hour or when you sign out.</p>
+    <button class="secondary full" id="unpair">Disconnect phone</button>
+  </div>
+  <p id="pairError" role="alert" hidden></p>
+</dialog>
 <dialog id="passDialog"><div class="eyebrow">GATE 01 &nbsp; / &nbsp; SINGLE USE</div><h2 id="guest"></h2>
   <img id="qrImage" alt="Visitor QR pass"><p id="valid"></p><p>Save the image now. The QR code cannot be retrieved after you close this window.</p>
   <a class="primary full" id="save">Save QR image</a><button id="done" class="secondary full">Done</button>
+</dialog>
+<dialog id="removeFaceDialog" aria-labelledby="removeFaceTitle">
+  <h2 id="removeFaceTitle">Remove face access?</h2>
+  <p id="removeFaceDetail"></p>
+  <p>Past entry history stays available. Restoring face access requires a new enrollment.</p>
+  <form id="removeFaceForm">
+    <label>Admin password<input type="password" name="password" required minlength="8" maxlength="128" autocomplete="off"></label>
+    <p id="removeFaceError" role="alert" hidden></p>
+    <button id="confirmRemove" class="primary full">Remove face</button>
+    <button id="cancelRemove" type="button" class="secondary full">Cancel</button>
+  </form>
 </dialog>
 <dialog id="revokeDialog"><h2>Revoke visitor pass?</h2><p id="revname"></p><form id="revoke">
   <label>Admin password<input type="password" name="password" required autocomplete="off" maxlength="128"></label>

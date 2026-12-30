@@ -2,6 +2,7 @@
 from collections import deque
 import logging
 import secrets
+import sqlite3
 from threading import RLock
 import time
 import webbrowser
@@ -11,6 +12,7 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 from werkzeug.serving import make_server
 
 from access_store import Store
+from phone_review import Phone, interfaces
 
 HOST = "127.0.0.1"
 PORT = 48731
@@ -19,6 +21,13 @@ ORIGIN = f"http://{HOST}:{PORT}"
 
 def create_app(root, args, start_gate):
     store = Store(root / "gate_activity.sqlite3")
+    phone = None
+
+    def disconnect():
+        nonlocal phone
+        if phone:
+            phone.close()
+            phone = None
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 8192
     lock = RLock()
@@ -32,13 +41,21 @@ def create_app(root, args, start_gate):
             old, gate, key, leaving = gate, None, None, None
             if old:
                 old.close()
+            disconnect()
 
     def expire():
-        with lock:
+        # Don't block the HTTP accept loop behind an active sign-in or cleanup.
+        if not lock.acquire(blocking=False):
+            return
+        try:
             now = time.monotonic()
+            if phone and now >= phone.until:
+                disconnect()
             if gate and (now >= expires or now - gate.last_view > 90 or
                          (leaving is not None and now - leaving > 5)):
                 sign_out()
+        finally:
+            lock.release()
 
     @app.before_request
     def local_only():
@@ -77,7 +94,7 @@ def create_app(root, args, start_gate):
     def status():
         with store.db() as db:
             configured = bool(db.execute("SELECT 1 FROM operator").fetchone())
-        return jsonify(service="sentinel-local", configured=configured)
+        return jsonify(service="sentinel-local", configured=configured, version=3, running=bool(gate))
 
     @app.post("/signin")
     def signin():
@@ -85,6 +102,8 @@ def create_app(root, args, start_gate):
         data = request.get_json(silent=True)
         if not isinstance(data, dict) or request.headers.get("X-Sentinel") != "login":
             abort(400)
+        if data.get("gate", "physical") != "physical":
+            return jsonify(error="This console controls the Arduino only. Refresh the sign-in page."), 400
         with lock:
             now = time.monotonic()
             while failures and now - failures[0] >= 60:
@@ -116,7 +135,8 @@ def create_app(root, args, start_gate):
 
     @app.route("/api/<action>", methods=["GET", "POST"])
     def api(action):
-        nonlocal leaving
+        nonlocal leaving, phone
+        data = (request.get_json(silent=True) or {}) if request.method == "POST" else {}
         with lock:
             expire()
             token = request.headers.get("X-Gate-Key", "")
@@ -130,18 +150,55 @@ def create_app(root, args, start_gate):
                     return jsonify(store.history(request.args.get("before", 0, type=int)))
                 if action == "passes":
                     return jsonify(store.passes())
+                if action == "networks":
+                    return jsonify(choices=[dict(name=n, ip=str(i.ip)) for n,i in interfaces()],
+                                   phone=phone.status(True) if phone else None)
                 abort(404)
-            data = request.get_json(silent=True) or {}
             if not isinstance(data, dict):
                 abort(400)
             try:
                 if action == "state":
                     mode = data.get("mode")
-                    if mode not in ("face", "qr", "pause"):
+                    if mode not in ("face", "qr", "pause", "enroll"):
                         abort(400)
                     leaving = None
                     gate.view(mode)
-                    return jsonify(**gate.state(), recent=store.history(limit=6), totals=store.today())
+                    return jsonify(**gate.state(), phone=phone.status() if phone else None,
+                                   recent=store.history(limit=6), totals=store.today())
+                if action == "enroll":
+                    operation = data.get("action")
+                    if operation in ("save", "remove"):
+                        now = time.monotonic()
+                        while failures and now - failures[0] >= 60:
+                            failures.popleft()
+                        if len(failures) >= 5:
+                            return jsonify(error="Too many attempts. Wait one minute."), 429
+                        try:
+                            with store.db() as db:
+                                store.authorize(db, data.get("password"))
+                        except ValueError:
+                            failures.append(now)
+                            return jsonify(error="Check your admin password and try again."), 403
+                        failures.clear()
+                    try:
+                        return jsonify(gate.enroll(operation, data))
+                    except (sqlite3.Error, OSError):
+                        return jsonify(error="Could not update the local face database. Check Faces before retrying."), 503
+                if action == "review":
+                    return jsonify(gate.review(data.get("decision"), data.get("id")))
+                if action == "disconnect":
+                    disconnect()
+                    return jsonify(ok=True)
+                if action == "pair":
+                    network = next((i for _,i in interfaces() if str(i.ip)==data.get("ip")), None)
+                    if network is None:
+                        raise ValueError("Select a private Wi-Fi or hotspot connection.")
+                    disconnect()
+                    try:
+                        phone = Phone(root, gate, network)
+                    except (OSError, SystemExit, ImportError):
+                        return jsonify(error="Could not start phone review. Check the network, dependencies and port 48732."), 503
+                    return jsonify(phone.status(True))
                 if action == "issue":
                     return jsonify(store.issue(data))
                 if action == "revoke":
@@ -166,14 +223,26 @@ def create_app(root, args, start_gate):
 
 
 def launch(root, args, start_gate):
-    try:
-        with urlopen(ORIGIN + "/status", timeout=1) as reply:
-            if b"sentinel-local" in reply.read(256):
+    global PORT, ORIGIN
+    import json
+    # The original Windows startup process may still be serving the old backend
+    # until the next Windows sign-in. Never run new controls against that backend.
+    old_running = False
+    for port in (48731, 48733):
+        origin = f"http://{HOST}:{port}"
+        try:
+            with urlopen(origin + "/status", timeout=1) as reply:
+                status = json.loads(reply.read(512))
+        except (OSError, ValueError):
+            continue
+        if status.get("service") == "sentinel-local":
+            if status.get("version") == 3:
                 if not args.background:
-                    webbrowser.open(ORIGIN + "/")
+                    webbrowser.open(origin + "/")
                 return
-    except OSError:
-        pass
+            old_running = True
+    PORT = 48733 if old_running else 48731
+    ORIGIN = f"http://{HOST}:{PORT}"
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     app, expire, sign_out = create_app(root, args, start_gate)
     server = make_server(HOST, PORT, app, threaded=True)

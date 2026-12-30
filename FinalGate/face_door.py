@@ -1,5 +1,6 @@
 """Enroll authorized people by name, then operate the tabletop servo door."""
 import argparse
+import hashlib
 from contextlib import closing, ExitStack
 from io import BytesIO
 from pathlib import Path
@@ -17,6 +18,16 @@ MATCH_THRESHOLD = 0.50  # Starting value for this demo; test in your lighting.
 SAMPLES = 3
 
 
+def profile_key(name, samples):
+    # Extra views belong to the original enrollment, even if its label changes.
+    source = "person:" + name.casefold()
+    if PROFILE.exists():
+        label = ORIGINAL_NAME.read_text(encoding="utf-8-sig").strip() if ORIGINAL_NAME.exists() else ""
+        if name == (label or "Original user"):
+            source = "legacy"
+    return source + ":" + hashlib.sha256(samples[0].tobytes()).hexdigest()
+
+
 def load_profiles():
     profiles = []
     if PROFILE.exists():
@@ -26,27 +37,66 @@ def load_profiles():
         with closing(sqlite3.connect(DATABASE)) as db:
             for name, data in db.execute("SELECT name, samples FROM people ORDER BY id"):
                 profiles.append((name, np.load(BytesIO(data), allow_pickle=False)))
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='face_views'").fetchone():
+                for index, (name, base) in enumerate(profiles):
+                    extras = [np.load(BytesIO(row[0]), allow_pickle=False) for row in db.execute(
+                        "SELECT samples FROM face_views WHERE owner=? ORDER BY rowid", (profile_key(name, base),))]
+                    if extras:
+                        profiles[index] = (name, np.concatenate([base, *extras]))
     return profiles
 
 
-def save_person(name, samples):
+def save_person(name, samples, existing=False):
     data = BytesIO()
     np.save(data, np.stack(samples), allow_pickle=False)
     with closing(sqlite3.connect(DATABASE)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS people "
                    "(id TEXT PRIMARY KEY, name TEXT NOT NULL, samples BLOB NOT NULL)")
+        db.execute("BEGIN IMMEDIATE")
+        profiles = {n.casefold(): base for n,base in load_profiles()}
+        if existing:
+            base = profiles.get(name.casefold())
+            if base is None:
+                raise ValueError("This profile is no longer available.")
+            db.execute("CREATE TABLE IF NOT EXISTS face_views (owner TEXT NOT NULL, samples BLOB NOT NULL)")
+            db.execute("INSERT INTO face_views VALUES (?, ?)", (profile_key(name, base), data.getvalue()))
+            return
+        if name.casefold() in profiles:
+            raise ValueError("That name is already registered. Select Add angles.")
         try:
             db.execute("INSERT INTO people VALUES (?, ?, ?)",
                        (name.casefold(), name, data.getvalue()))
         except sqlite3.IntegrityError:
-            raise SystemExit(f"{name} is already enrolled. Use a distinct name.")
+            raise ValueError(f"{name} is already enrolled. Use a distinct name.")
+
+
+def remove_person(name, expected):
+    """Remove only the selected enrollment, including its additional views."""
+    with ExitStack() as resources:
+        db = None
+        if DATABASE.exists():
+            db = resources.enter_context(closing(sqlite3.connect(DATABASE)))
+            resources.enter_context(db)
+            db.execute("PRAGMA secure_delete = ON")
+            db.execute("BEGIN IMMEDIATE")
+        matches = [s for n, s in load_profiles() if n == name]
+        if len(matches) != 1 or not np.array_equal(matches[0], expected):
+            raise ValueError("The saved profile changed. Sign in again and check the selected person.")
+        owner = profile_key(name, expected)
+        if db and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='face_views'").fetchone():
+            db.execute("DELETE FROM face_views WHERE owner=?", (owner,))
+        if owner.startswith("legacy:"):
+            PROFILE.unlink()
+        elif not db or db.execute("DELETE FROM people WHERE name=?", (name,)).rowcount != 1:
+            raise ValueError("Could not find the selected profile.")
 
 
 def match_person(recognizer, feature, profiles):
     best_score = float("-inf")
     best_person = None
     for person, samples in profiles:
-        score = max(recognizer.match(feature, ref, cv2.FaceRecognizerSF_FR_COSINE)
+        # OpenCV normalizes both arguments in place. Keep the stored template intact.
+        score = max(recognizer.match(feature, ref.copy(), cv2.FaceRecognizerSF_FR_COSINE)
                     for ref in samples)
         if score >= MATCH_THRESHOLD and score > best_score:
             best_score = score
@@ -64,13 +114,14 @@ def models():
     return detector, recognizer
 
 
-def detect(frame, detector, recognizer):
+def detect(frame, detector, recognizer, tracking=False):
     detector.setInputSize((frame.shape[1], frame.shape[0]))
     _, faces = detector.detect(frame)
     count = 0 if faces is None else len(faces)
     if count != 1:
-        return count, None
-    return count, recognizer.feature(recognizer.alignCrop(frame, faces[0]))
+        return (count, None, None) if tracking else (count, None)
+    feature = recognizer.feature(recognizer.alignCrop(frame, faces[0])).copy()
+    return (count, feature, faces[0]) if tracking else (count, feature)
 
 
 def enroll(args):
@@ -111,15 +162,28 @@ def enroll(args):
 
 def start_gate(args, store):
     from gate_service import Gate
+    from liveness import pose
     profiles = load_profiles()
     detector, recognizer = models()
 
     def identify(frame):
-        count, feature = detect(frame, detector, recognizer)
+        count, feature, face = detect(frame, detector, recognizer, tracking=True)
         person = match_person(recognizer, feature, profiles) if feature is not None else None
-        return count, person
+        return count, person, feature, pose(face) if count == 1 else None
 
-    return Gate(args, store, identify, len(profiles))
+    def save_capture(draft):
+        nonlocal profiles
+        save_person(draft.name, draft.samples, existing=draft.existing)
+        profiles = load_profiles()
+        return profiles
+
+    def remove_capture(name, expected):
+        nonlocal profiles
+        remove_person(name, expected)
+        profiles = [(n, s) for n, s in profiles if n != name]
+        return profiles
+
+    return Gate(args, store, identify, profiles, save_capture, MATCH_THRESHOLD, remove_capture)
 
 
 if __name__ == "__main__":

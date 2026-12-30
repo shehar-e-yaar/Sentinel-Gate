@@ -1,0 +1,25 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:#152538;font:16px/1.5 system-ui,sans-serif}
+header,header div,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{background:#102233;color:white;padding:17px max(5vw,calc(50vw - 240px))}
+header div{font-size:21px;font-weight:650;letter-spacing:-.6px}
+header span{font-size:13px;color:#96ebcf}
+main{width:min(90%,480px);margin:36px auto}
+.tag{font-size:11px;font-weight:750;letter-spacing:1.6px;color:#087660}
+h1,h2,p{margin:0}
+h1{font-size:30px;letter-spacing:-1.1px;margin:4px 0 20px}
+h2{font-size:19px;letter-spacing:-.45px}
+article,section{border-radius:18px;background:white;border:1px solid #dde4e9;overflow:hidden}
+section{padding:12px 16px;margin-bottom:14px;font-size:14px;font-weight:600;background:#fff4d7;border-color:#f2e0ac}
+#idle{text-align:center;padding:52px 24px}
+#idle svg{margin-bottom:16px;color:#087660}
+p,time,footer{color:#566b7d;font-size:14px}
+p{margin-top:9px}
+img{display:block;width:100%;max-height:42vh;background:#102233;object-fit:contain}
+.info{padding:22px}
+button{border-radius:10px;padding:16px 8px;font:inherit;font-weight:650;cursor:pointer;flex:1;border:1px solid #e9c8bc;background:#fff6f4;color:#a93c28}
+button:disabled{opacity:.55}
+#approve{background:#087660;color:white;border-color:#087660}
+progress{width:100%;display:block;accent-color:#087660;height:8px;margin:8px 0 24px}
+footer{text-align:center;margin-top:26px;font-size:12px}
+#note{margin-top:16px;text-align:center;color:#08634f;font-weight:600}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102233"><title>Sentinel · Visitor review</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="phone.css"><script defer src="phone.js"></script>
+</head><body>
+<header><div><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke-width="3"><path d="M5 33V9l15-6 15 6v24M12 33V14l8-3 8 3v19" stroke="#72f3cf"/><path d="M20 20v14" stroke="white"/></svg>Sentinel</div><span id="link">Connecting</span></header>
+<main>
+<div class="tag">MAIN ENTRANCE &nbsp; / &nbsp; GATE 01</div>
+<h1>Visitor approval</h1>
+<section id="mode" hidden></section>
+<article>
+  <div id="idle">
+    <svg width="68" height="68" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="32" cy="32" r="30" fill="#e0f6ed" stroke="none"/><path d="M21 40h22l-3-5v-8a8 8 0 0 0-16 0v8zM29 45q3 4 6 0M32 16v3"/></svg>
+    <h2 id="status" role="status">Connecting to your laptop…</h2>
+    <p id="detail">Keep this page open while you use Live gate.</p>
+  </div>
+  <div id="request" hidden>
+    <img id="snapshot" alt="Visitor waiting at the gate">
+    <div class="info"><div class="row"><h2>Unknown visitor</h2><time id="time"></time></div>
+    <p id="expires"></p><progress max="30" id="remaining"></progress>
+    <div class="row"><button id="deny">Deny</button><button id="approve">Approve</button></div></div>
+  </div>
+</article>
+<p id="note" role="status"></p>
+<footer>Sentinel &nbsp; / &nbsp; Private phone session</footer>
+</main></body></html>

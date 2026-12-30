@@ -140,7 +140,205 @@ $("revoke").onsubmit=async e=>{
     $("revokeDialog").close();await loadPasses();
   }catch(err){error(err.message,"reverror");}
 };
+let requestId="", reviewing=false, pairing=false, pairWasOpen=false;
+function pairState(phone){
+  $("phoneState").textContent=phone?(phone.online?"Phone online":phone.active?"Phone away":"Pairing…"):"Phone offline";
+  $("pair").textContent=phone?"Manage phone":"Pair phone";
+  if(!$("pairDialog").open)return;
+  $("networkChoice").hidden=!!phone;
+  $("pairDetails").hidden=!phone;
+  if(!phone||phone.active){
+    $("pairImage").removeAttribute("src");
+    $("pairImage").hidden=true;
+  }
+  if(!phone){
+    if(pairWasOpen)error("Pairing ended. Create a new code to reconnect.","pairError");
+    pairWasOpen=false;
+    return;
+  }
+  pairWasOpen=true;
+  if(phone.image&&!phone.active){
+    $("pairImage").src=phone.image;
+    $("pairImage").hidden=false;
+    $("fingerprint").textContent=phone.fingerprint;
+  }
+  $("certificate").hidden=phone.active;
+  $("unpair").textContent=phone.active?"Disconnect phone":"Cancel pairing";
+  $("pairStatus").textContent=phone.active?(phone.online?"Phone connected":"Open the paired phone page"):"Scan within "+Math.ceil(phone.seconds)+" seconds";
+  $("address").textContent=phone.address;
+}
+$("pair").onclick=safe(async()=>{
+  const data=await api("networks");
+  $("network").replaceChildren(...data.choices.map(n=>new Option(n.name+" · "+n.ip,n.ip)));
+  $("generate").disabled=!data.choices.length;
+  error(data.choices.length?"":"Connect to a private Wi-Fi network or hotspot first.","pairError");
+  $("pairDialog").showModal();
+  pairState(data.phone);
+  refreshView();
+});
+$("pairDone").onclick=()=>$("pairDialog").close();
+$("pairDialog").onclose=()=>{
+  $("pairImage").removeAttribute("src");pairWasOpen=false;
+  refreshView();
+};
+async function changePair(start){
+  if(pairing)return;
+  pairing=true;
+  $("generate").disabled=$("unpair").disabled=true;
+  try{
+    const result=await api(start?"pair":"disconnect",{ip:$("network").value});
+    pairWasOpen=false;
+    pairState(start?result:null);
+    error("","pairError");
+  }catch(e){error(e.message,"pairError");}
+  finally{pairing=false;$("generate").disabled=$("unpair").disabled=false;poll();}
+}
+$("generate").onclick=()=>changePair(true);
+$("unpair").onclick=()=>changePair(false);
+async function decide(decision){
+  if(!requestId||reviewing)return;
+  reviewing=true;
+  $("approve").disabled=$("deny").disabled=true;
+  try{await api("review",{decision,id:requestId});}
+  catch(e){error(e.message);}
+  finally{reviewing=false;poll();}
+}
+$("approve").onclick=()=>decide("approve");
+$("deny").onclick=()=>decide("deny");
+let draft=null,faceBusy=false,peopleJSON="";
+const steps=[...$("poseSteps").children];
+const stepNames=steps.map(el=>el.textContent);
+function showEnrollment(data){
+  if(page!=="faces"||!data)return;
+  if(data.draft?.id!==draft?.id)$("saveFace").reset();
+  draft=data.draft;
+  const complete=!!draft?.complete, count=draft?.count||0;
+  $("newFace").hidden=!!draft;
+  $("startFace").disabled=faceBusy;
+  $("captureActive").hidden=!draft;
+  $("saveFace").hidden=!complete;
+  $("faceBook").hidden=!!draft;
+  $("viewCount").textContent=count+" / 5 views";
+  $("viewCount").className="tag"+(complete?" good":"");
+  $("poseText").textContent=draft?.instruction||"Ready to capture";
+  $("poseHint").textContent=draft?.hint||"Choose Add angles or enter a new name.";
+  const tiltFrom=draft?.tiltFrom??5;
+  $("useTilts").hidden=count<3||count>=tiltFrom;
+  steps.forEach((item,i)=>{
+    item.className=i<count?"taken":draft&&i===count?"current":"";
+    item.textContent=i<tiltFrom?stepNames[i]:(i===3?"Tilt L":"Tilt R");
+  });
+  if(draft){
+    $("captureName").textContent=draft.name;
+    $("captureType").textContent=draft.existing?"ADDITIONAL VIEWS":"NEW PROFILE";
+    $("captureNote").textContent=complete?(draft.existing?"Save five new views alongside the current samples.":"Saving this profile authorizes this person to use face entry."):"Hold each pose until the next prompt. Stay on this tab to keep your progress.";
+    if(!$("useTilts").hidden)$("captureNote").textContent="If the camera misses the nod, switch to side tilts. Your captured views will stay in this session.";
+    if(count>=tiltFrom&&!complete)$("captureNote").textContent="Keep your nose facing the camera. Lean your head gently toward the indicated shoulder.";
+    $("saveViews").textContent=draft.existing?"Save additional views":"Save face";
+  }
+  const json=JSON.stringify([data.version,data.people]);
+  if(json!==peopleJSON){
+    peopleJSON=json;
+    $("peopleCount").textContent=data.people.length;
+    const box=$("peopleList");box.replaceChildren();
+    for(const person of data.people){
+      const row=element("div",undefined,"detail"),name=element("b",person.name);
+      name.append(element("small",person.samples+" samples"));
+      const add=element("button","Add angles","text");
+      add.onclick=()=>changeFace("begin",{existing:true,name:person.name});
+      const actions=element("div",undefined,"profileActions");
+      const remove=element("button","Remove","text removeProfile");
+      remove.setAttribute("aria-label","Remove "+person.name);
+      remove.onclick=()=>askRemove(person,data.version);
+      actions.append(add,remove);
+      row.append(name,actions);box.append(row);
+    }
+    if(!data.people.length)box.append(element("p","No saved faces yet."));
+  }
+}
+let removal=null;
+function askRemove(person,version){
+  if(faceBusy||draft||!version)return;
+  removal={name:person.name,version};
+  $("removeFaceDetail").textContent="This deletes all "+person.samples+" saved face samples for "+person.name+" from this gate.";
+  error("","removeFaceError");
+  $("removeFaceForm").reset();
+  $("removeFaceDialog").showModal();
+}
+$("cancelRemove").onclick=()=>$("removeFaceDialog").close();
+$("removeFaceDialog").oncancel=e=>{if(faceBusy)e.preventDefault();};
+$("removeFaceDialog").onclose=()=>{removal=null;$("removeFaceForm").reset();};
+$("removeFaceForm").onsubmit=async e=>{
+  e.preventDefault();
+  if(!removal||faceBusy||page!=="faces")return;
+  const selection=removal;
+  faceBusy=true;
+  $("confirmRemove").disabled=$("cancelRemove").disabled=true;
+  error("","removeFaceError");
+  try{
+    const data=await api("enroll",{action:"remove",...selection,password:e.target.elements.password.value});
+    $("removeFaceDialog").close();
+    showEnrollment(data);
+    $("savedFace").textContent="Removed face access for "+selection.name+".";
+    $("savedFace").hidden=false;
+  }catch(err){error(err.message,"removeFaceError");}
+  finally{
+    $("removeFaceForm").reset();
+    $("confirmRemove").disabled=$("cancelRemove").disabled=false;
+    faceBusy=false;
+    poll();
+  }
+};
+async function changeFace(action,fields={}){
+  if(faceBusy||page!=="faces")return;
+  const name=draft?.name;
+  faceBusy=true;
+  error("","faceError");$("savedFace").hidden=true;
+  for(const b of $("faces").querySelectorAll("button"))b.disabled=true;
+  try{
+    const data=await api("enroll",{action,id:draft?.id,...fields});
+    if(page!=="faces")return;
+    if(action==="save"){
+      $("savedFace").textContent="Saved five views for "+name+". The profile is ready in Live gate.";
+      $("savedFace").hidden=false;
+    }
+    $("newFace").reset();showEnrollment(data);
+  }catch(e){error(e.message,"faceError");}
+  finally{
+    $("saveFace").reset();faceBusy=false;
+    for(const b of $("faces").querySelectorAll("button"))b.disabled=false;
+    poll();
+  }
+}
+$("newFace").onsubmit=e=>{e.preventDefault();changeFace("begin",{name:$("faceName").value});};
+$("saveFace").onsubmit=e=>{e.preventDefault();changeFace("save",{password:$("facePassword").value});};
+$("cancelCapture").onclick=()=>changeFace("cancel");
+$("useTilts").onclick=()=>changeFace("tilts",{step:draft?.count});
 function showState(s){
+  if(typeof s.blink!=="boolean"){
+    stop();
+    return;
+  }
+  $("checks").textContent=s.blink?"Motion + blink":s.blinkLoading?"Motion · Loading blink…":"Head movement";
+  if(page==="faces"&&!faceBusy)showEnrollment(s.enrollment);
+  $("faceCamera").textContent=s.camera;
+  if(s.camera!=="Live")$("facePreview").hidden=true;
+  if(!pairing)pairState(s.phone);
+  const v=s.visitor,c=s.challenge;
+  $("review").hidden=!v;
+  if(v){
+    if(requestId!==v.id)$("visitor").src=v.image;
+    requestId=v.id;
+    $("reviewTime").textContent=v.approved?"Confirming presence…":"Expires in "+Math.ceil(v.seconds)+" s";
+    $("approve").disabled=$("deny").disabled=!!v.approved||reviewing;
+  }else{requestId="";$("visitor").removeAttribute("src");}
+  $("prompt").hidden=!c;
+  $("hint").hidden=!!c;
+  if(c){
+    $("promptName").textContent=c.person+" · "+(c.progress||"Live check")+" · "+Math.ceil(c.seconds)+" s";
+    $("direction").textContent=c.text;
+    $("countdown").value=c.seconds;
+  }
   $("phase").textContent=s.phase;
   const connected=s.link==="Connected";
   $("mark").classList.toggle("good",connected);
@@ -162,7 +360,10 @@ function showState(s){
   const serial=JSON.stringify(s.recent);
   if(lastRows!==serial){events($("recent"),s.recent);lastRows=serial;}
 }
-function selectedMode(){return page==="live"&&!document.hidden?mode:"pause";}
+function selectedMode(){
+  if(document.hidden||$("pairDialog").open)return "pause";
+  return page==="faces"?"enroll":page==="live"?mode:"pause";
+}
 let timer;
 async function poll(){
   clearTimeout(timer);
@@ -175,6 +376,8 @@ async function poll(){
   }catch(err){
     if(finished)return;
     error("Dashboard disconnected. Restart the project if it does not reconnect.");
+    $("review").hidden=$("prompt").hidden=true;
+    $("visitor").removeAttribute("src");requestId="";
     $("phase").textContent="Offline";$("picture").hidden=true;$("livebadge").hidden=true;
     $("link").textContent="Connection lost";$("port").textContent="Offline";
   }
@@ -190,24 +393,39 @@ async function pictures(){
         const img=await res.blob();
         if(rev===epoch&&!finished){
           if(frameUrl)URL.revokeObjectURL(frameUrl);
-          frameUrl=URL.createObjectURL(img);$("picture").src=frameUrl;$("picture").hidden=false;
+          const preview=page==="faces"?$("facePreview"):$("picture");
+          frameUrl=URL.createObjectURL(img);preview.src=frameUrl;preview.hidden=false;
         }
       }
-    }catch{ $("picture").hidden=true; }
+    }catch{ $("picture").hidden=$("facePreview").hidden=true; }
   }
   if(!finished)setTimeout(pictures,selectedMode()==="pause"?250:65);
 }
 function refreshView(){
+  $("facePreview").hidden=true;
+  if(selectedMode()!=="enroll"){
+    $("facePreview").removeAttribute("src");
+    $("saveFace").reset();
+  }
   epoch++;$("picture").hidden=true;$("livebadge").hidden=true;$("target").hidden=true;
+  if(selectedMode()!=="face"){
+    $("review").hidden=$("prompt").hidden=true;
+    $("visitor").removeAttribute("src");requestId="";
+  }
   document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("selected",b.dataset.mode===mode));
   poll();
 }
 async function navigate(next){
+  if(page==="faces"&&next!==page){
+    draft=null;peopleJSON="";
+    $("savedFace").hidden=true;$("newFace").reset();error("","faceError");
+    $("startFace").disabled=true;
+  }
   page=next;
-  for(const p of ["live","history","passes"])$(p).hidden=p!==page;
+  for(const p of ["live","history","passes","faces"])$(p).hidden=p!==page;
   document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("selected",b.dataset.page===page));
-  $("title").textContent={live:"Gate overview",history:"Entry history",passes:"Visitor passes"}[page];
-  $("foot").textContent=page==="live"?"Camera frames stay on this laptop":"Camera paused · Keypad remains available";
+  $("title").textContent={live:"Gate overview",faces:"Face profiles",history:"Entry history",passes:"Visitor passes"}[page];
+  $("foot").textContent=page==="live"?"Visitor snapshots are temporary":page==="faces"?"Enrollment stays on this laptop":"Camera paused";
   $("issue").reset();error("","formerror");
   refreshView();
   if(page==="history")await loadHistory();
